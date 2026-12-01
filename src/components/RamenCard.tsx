@@ -12,7 +12,9 @@ export function RamenCard({ shop, rank, favorite, onFavorite, highlighted = fals
   const imageSrc = !shop.thumbnail || imageFailed ? fallback : shop.thumbnail
   const openGoogleMaps = () => {
     const mapUrl = shop.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${shop.nameJa} 大阪`)}`;
-    window.open(mapUrl, '_blank');
+    // 폰에서는 같은 탭에서 열어야 지도 앱으로 넘어갈 때 빈 탭이 남지 않음
+    if (window.matchMedia('(pointer: coarse)').matches) window.location.href = mapUrl;
+    else window.open(mapUrl, '_blank');
   };
 
   return <article className={`ramen-card ${highlighted ? 'is-searched' : ''}`}>
