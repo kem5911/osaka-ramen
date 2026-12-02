@@ -7,18 +7,27 @@ import { RamenCard } from './components/RamenCard'
 import { BowlMark, Icon } from './components/Icons'
 import { CORE_WARDS } from './data/wards'
 import { subscribeToRamens, filterRamens, getLocalRamens, LIVE_TIMEOUT_MS, topRanked } from './lib/ramenRepository'
-import { useFavorites, useRamenFilters, useWardSelection } from './state/useRamenState'
+import { setWardAndFilters, useFavorites, useRamenFilters, useWardSelection } from './state/useRamenState'
+import { buildUrlSearch, parseUrlState, type View } from './lib/urlState'
 import type { RamenFilters, RamenShop } from './types/ramen'
 import './styles/app.css'
 
-type View = 'intro' | 'ranking' | 'all' | 'favorites'
 const PAGE_SIZE = 5
 
+// 주소창에 적힌 구·필터를 첫 화면에 반영한다 (훅이 상태를 읽기 전에 스토어를 맞춰 둔다)
+function applyUrlState(): View {
+  const state = parseUrlState(window.location.search)
+  setWardAndFilters(state.ward, state.filters)
+  return state.view
+}
+
 export default function App() {
+  const initialView = useRef<View | null>(null)
+  if (initialView.current === null) initialView.current = applyUrlState()
   const { selectedWard, selectWard } = useWardSelection()
   const { filters, setFilter, resetFilters } = useRamenFilters()
   const { favorites, toggleFavorite } = useFavorites()
-  const [view, setView] = useState<View>('intro')
+  const [view, setView] = useState<View>(initialView.current)
   const [page, setPage] = useState(1)
   const listRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLElement>(null)
@@ -42,6 +51,25 @@ export default function App() {
       () => { clearTimeout(timer); if (!gotLive) useLocal() },
     )
     return () => { clearTimeout(timer); unsubscribe() } // 컴포넌트 종료 시 통신 연결 해제
+  }, [])
+
+  // 화면·구·필터가 바뀌면 주소창에 남긴다. 화면이나 구가 바뀌면 방문 기록을 새로 쌓아 뒤로가기가 되게 하고,
+  // 필터만 바뀌면 기록을 쌓지 않고 현재 주소만 고친다
+  useEffect(() => {
+    const search = buildUrlSearch({ view, ward: selectedWard, filters })
+    if (search === window.location.search) return
+    const url = `${window.location.pathname}${search}${window.location.hash}`
+    const current = parseUrlState(window.location.search)
+    const sameScreen = current.view === view && (view !== 'ranking' || current.ward === selectedWard)
+    if (sameScreen) window.history.replaceState(null, '', url)
+    else window.history.pushState(null, '', url)
+  }, [view, selectedWard, filters])
+
+  // 브라우저 뒤로가기/앞으로가기: 주소에 맞춰 화면을 되돌린다
+  useEffect(() => {
+    const onPopState = () => { setFocusShopId(null); setView(applyUrlState()) }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
   }, [])
 
   const chooseWard = (id: string) => { setFocusShopId(null); selectWard(id); setView('ranking'); setPage(1) }

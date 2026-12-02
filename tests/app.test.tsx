@@ -18,6 +18,8 @@ vi.mock('firebase/firestore', () => ({
 }))
 
 import App from '../src/App'
+import { setWardAndFilters } from '../src/state/useRamenState'
+import { buildUrlSearch, parseUrlState } from '../src/lib/urlState'
 import { DEFAULT_FILTERS, filterRamens, getLocalRamens, LIVE_TIMEOUT_MS, topRanked } from '../src/lib/ramenRepository'
 
 function shop(ward: string, n: number, rating: number, extra: Partial<RamenShop> = {}): RamenShop {
@@ -27,7 +29,12 @@ function shop(ward: string, n: number, rating: number, extra: Partial<RamenShop>
 const chuo = Array.from({ length: 12 }, (_, i) => shop('chuo', i + 1, Number((4.9 - i * 0.1).toFixed(1))))
 const kita = [shop('kita', 1, 4.2), shop('kita', 2, 4.6)]
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  // 주소와 상태 스토어는 테스트 사이에 남으므로 처음 상태로 되돌린다
+  window.history.replaceState(null, '', '/')
+  setWardAndFilters(null, { ...DEFAULT_FILTERS })
+})
 
 beforeAll(() => {
   Element.prototype.scrollTo = vi.fn()
@@ -146,4 +153,48 @@ test('saved data has no price field and is sorted by rating', () => {
   expect(local.length).toBeGreaterThan(0)
   expect(local.every((shop) => !('price' in shop))).toBe(true)
   expect(local.every((shop, i) => i === 0 || local[i - 1].rating >= shop.rating)).toBe(true)
+})
+
+
+test('address bar keeps the ward and filters, and back/forward restore earlier screens', () => {
+  render(<App />)
+  act(() => pushShops([...chuo, ...kita]))
+  expect(window.location.search).toBe('')
+
+  fireEvent.click(screen.getByRole('button', { name: '주오구 라멘집 TOP 10 보기' }))
+  expect(window.location.search).toBe('?ward=chuo')
+  const historyLength = window.history.length
+  // 필터만 바꾸면 방문 기록을 쌓지 않고 주소만 바뀐다
+  fireEvent.change(screen.getByRole('combobox', { name: '정렬 기준' }), { target: { value: 'reviews' } })
+  expect(window.location.search).toBe('?ward=chuo&sort=reviews')
+  expect(window.history.length).toBe(historyLength)
+
+  fireEvent.click(screen.getByRole('button', { name: '기타구 라멘집 TOP 10 보기' }))
+  expect(window.location.search).toBe('?ward=kita&sort=reviews')
+
+  // 뒤로가기: 주소를 이전 것으로 돌리고 popstate 를 보낸다 (jsdom 은 history.back 으로 화면을 안 바꾼다)
+  act(() => {
+    window.history.replaceState(null, '', '/?ward=chuo&sort=reviews')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  expect(screen.getByRole('heading', { name: '주오구의 맛있는 순위' })).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: '찜한 맛집 0' }))
+  expect(window.location.search).toBe('?view=favorites&sort=reviews')
+})
+
+test('opening a shared link shows that ward with its filters', () => {
+  window.history.replaceState(null, '', '/?ward=kita&sort=reviews')
+  render(<App />)
+  act(() => pushShops([...chuo, ...kita]))
+  expect(screen.getByRole('heading', { name: '기타구의 맛있는 순위' })).toBeTruthy()
+  expect((screen.getByRole('combobox', { name: '정렬 기준' }) as HTMLSelectElement).value).toBe('reviews')
+  expect(screen.getAllByRole('article')).toHaveLength(2)
+})
+
+test('url state ignores unknown values', () => {
+  expect(parseUrlState('?ward=nowhere&broth=pizza&spice=9&sort=x')).toEqual({ view: 'intro', ward: null, filters: DEFAULT_FILTERS })
+  expect(parseUrlState('?view=all&broth=miso')).toEqual({ view: 'all', ward: null, filters: { ...DEFAULT_FILTERS, broth: 'miso' } })
+  expect(buildUrlSearch({ view: 'intro', ward: null, filters: DEFAULT_FILTERS })).toBe('')
+  expect(buildUrlSearch(parseUrlState('?ward=joto&spice=2'))).toBe('?ward=joto&spice=2')
 })

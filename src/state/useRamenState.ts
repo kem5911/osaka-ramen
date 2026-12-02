@@ -5,7 +5,7 @@
  * 따라서 지도, 필터 패널, 랭킹 목록처럼 서로 다른 컴포넌트에서 각각 훅을 호출해도
  * 같은 상태를 보고 같은 값으로 갱신된다(별도 Context 없이 동작).
  *
- * - 선택된 구·필터: 새로고침하면 초기화되는 메모리 상태
+ * - 선택된 구·필터: 메모리 상태. App 이 주소창(?ward=…&broth=…)과 맞춰 주므로 새로고침해도 유지된다
  * - 찜하기: localStorage 에 저장/복원 (파싱 실패 시 빈 배열로 안전하게 폴백)
  */
 
@@ -64,6 +64,13 @@ export function useWardSelection(): WardSelection {
   }, [])
 
   return { selectedWard, selectWard }
+}
+
+/** 훅 밖(주소창 복원 등)에서 선택 구와 필터를 한 번에 바꾼다. */
+export function setWardAndFilters(ward: string | null, filters: RamenFilters): void {
+  wardStore.setValue(ward)
+  const current = filterStore.getSnapshot()
+  if (current.broth !== filters.broth || current.spice !== filters.spice || current.sort !== filters.sort) filterStore.setValue({ ...filters })
 }
 
 /* ------------------------------------------------------------------ */
