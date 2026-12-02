@@ -1,6 +1,7 @@
 import { collection, onSnapshot } from 'firebase/firestore'
 import { db } from '../firebase'
 import type { Broth, RamenFilters, RamenShop, RamenSort } from '../types/ramen'
+import localData from '../data/ramen.json'
 
 export const BROTH_LABELS: Record<Broth, string> = {
   tonkotsu: '돈코츠',
@@ -36,6 +37,8 @@ export function subscribeToRamens(
   return onSnapshot(
     collection(db, 'ramen_shops'),
     (snapshot) => {
+      // 오프라인이면 Firestore 가 서버 대신 빈 캐시로 응답하는데, 이것은 '가게 0곳'이 아니라 '아직 못 받음'으로 본다
+      if (snapshot.empty && snapshot.metadata.fromCache) return
       const shops = snapshot.docs.map(doc => doc.data() as RamenShop)
       callback(shops.sort(byRating))
     },
@@ -45,6 +48,14 @@ export function subscribeToRamens(
     },
   )
 }
+
+// Firestore 에 연결하지 못할 때 대신 보여 줄, 저장소에 함께 들어 있는 가게 데이터 (seed.mjs 가 올리는 것과 같은 원본)
+export function getLocalRamens(): RamenShop[] {
+  return (localData as RamenShop[]).map(({ price: _unused, ...shop }: RamenShop & { price?: number }) => shop).sort(byRating)
+}
+
+// 이 시간 안에 Firestore 응답이 없으면 저장된 데이터로 먼저 화면을 띄운다
+export const LIVE_TIMEOUT_MS = 6000
 
 export function filterRamens(items: RamenShop[], filters: RamenFilters): RamenShop[] {
   const filtered = items.filter((shop) => {

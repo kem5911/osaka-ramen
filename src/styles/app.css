@@ -385,3 +385,7 @@ button svg { flex-shrink: 0; }
 .site-footer a { color: #ffffff; text-decoration: none; }
 .site-footer a:hover { color: var(--orange); }
 @media (max-width: 760px) { .site-footer { padding: 20px 22px 24px; font-size: 12px; } }
+
+/* Firestore 연결 실패 시 저장된 데이터를 보여 주고 있다는 안내 */
+.offline-notice { margin: 0; padding: 9px 48px; background: #fbe9d6; color: #8a4a17; font-size: 13px; border-bottom: 1px solid #efd2b3; }
+@media (max-width: 760px) { .offline-notice { padding: 9px 22px; font-size: 12px; } }

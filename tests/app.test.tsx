@@ -4,17 +4,21 @@ import type { RamenShop } from '../src/types/ramen'
 
 // Firestore 대신 테스트가 직접 데이터를 밀어 넣는다
 let pushShops: (shops: RamenShop[]) => void = () => {}
+let failLive: () => void = () => {}
+let pushOfflineCache: () => void = () => {}
 vi.mock('../src/firebase', () => ({ db: {} }))
 vi.mock('firebase/firestore', () => ({
   collection: () => ({}),
-  onSnapshot: (_ref: unknown, onNext: (snapshot: { docs: { data: () => RamenShop }[] }) => void) => {
-    pushShops = (shops) => onNext({ docs: shops.map((shop) => ({ data: () => shop })) })
+  onSnapshot: (_ref: unknown, onNext: (snapshot: { empty: boolean, metadata: { fromCache: boolean }, docs: { data: () => RamenShop }[] }) => void, onError: (error: Error) => void) => {
+    pushShops = (shops) => onNext({ empty: shops.length === 0, metadata: { fromCache: false }, docs: shops.map((shop) => ({ data: () => shop })) })
+    failLive = () => onError(new Error('permission-denied'))
+    pushOfflineCache = () => onNext({ empty: true, metadata: { fromCache: true }, docs: [] })
     return () => {}
   },
 }))
 
 import App from '../src/App'
-import { DEFAULT_FILTERS, filterRamens, topRanked } from '../src/lib/ramenRepository'
+import { DEFAULT_FILTERS, filterRamens, getLocalRamens, LIVE_TIMEOUT_MS, topRanked } from '../src/lib/ramenRepository'
 
 function shop(ward: string, n: number, rating: number, extra: Partial<RamenShop> = {}): RamenShop {
   return { id: `${ward}-${n}`, ward, nameKo: `${ward} 가게 ${n}`, nameJa: `店${n}`, rating, reviewCount: 100 + n, spice: 0, broth: 'shoyu', description: '설명', thumbnail: '', specialty: '대표 메뉴', ...extra }
@@ -107,4 +111,39 @@ test('search finds a ramen shop by Korean or Japanese name and jumps to its card
   fireEvent.change(box, { target: { value: '北区' } })
   fireEvent.click(screen.getByRole('option', { name: /기타구/ }))
   expect(screen.getByRole('heading', { name: '기타구의 맛있는 순위' })).toBeTruthy()
+})
+
+
+test('shows the saved ramen.json data when Firestore fails, then switches to live data once it connects', () => {
+  render(<App />)
+  act(() => failLive())
+  expect(screen.getByRole('status').textContent).toContain('저장된 데이터')
+  fireEvent.click(screen.getByRole('button', { name: '전체 라멘' }))
+  expect(screen.getByText(`${getLocalRamens().length}곳`, { exact: false })).toBeTruthy()
+  expect(screen.getAllByRole('article')[0].textContent).toContain(getLocalRamens()[0].nameKo)
+
+  act(() => pushShops([...chuo, ...kita]))
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(screen.getAllByRole('article')[0].textContent).toContain('chuo 가게 1')
+})
+
+test('shows the saved data if Firestore does not answer in time', () => {
+  vi.useFakeTimers()
+  try {
+    render(<App />)
+    // 오프라인일 때 Firestore 가 보내는 빈 캐시 응답은 무시하고 계속 기다린다
+    act(() => pushOfflineCache())
+    expect(screen.getByText('파이어베이스와 실시간 연결 중', { exact: false })).toBeTruthy()
+    act(() => { vi.advanceTimersByTime(LIVE_TIMEOUT_MS) })
+    expect(screen.getByRole('status').textContent).toContain('저장된 데이터')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('saved data has no price field and is sorted by rating', () => {
+  const local = getLocalRamens()
+  expect(local.length).toBeGreaterThan(0)
+  expect(local.every((shop) => !('price' in shop))).toBe(true)
+  expect(local.every((shop, i) => i === 0 || local[i - 1].rating >= shop.rating)).toBe(true)
 })
