@@ -10,7 +10,10 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check-closed": "node scripts/check-closed.mjs",
+    "add-shop": "node scripts/add-shop.mjs",
+    "seed": "node scripts/seed.mjs"
   },
   "dependencies": {
     "firebase": "^13.2.0",
