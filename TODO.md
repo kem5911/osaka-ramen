@@ -14,8 +14,12 @@
 - [x] Firestore에 연결하지 못하거나 응답이 늦으면 `ramen.json`으로 대체 표시
 - [x] 선택한 구와 필터를 주소창에 남겨 새로고침·링크 공유·뒤로가기 지원
 - [x] README를 실제 구조(Firestore, 90곳, seed 스크립트, 배포)에 맞게 정리
+- [x] 구글 지도로 폐점 여부 확인 (`scripts/check-closed.mjs`), 폐점 가게 자동 숨김, 임시 휴업 표시
+- [x] 구글 지도 링크로 가게 추가 (`scripts/add-shop.mjs`)
 
 ## 남은 일
+
+- [ ] 구글 API 키를 받아 `.env` 에 넣고 `node scripts/check-closed.mjs --ratings` 로 90곳 첫 확인 (평점 0인 2곳과 빠진 `mapUrl` 도 함께 채워짐)
 
 - [ ] 평점·리뷰 수가 0인 가게 2곳을 구글 지도 값으로 채우기: 혼마치 세이멘쇼 아베노 중화소바 공방, 멘야 요시카와 텐노지 (`node scripts/seed.mjs --check`로 확인)
 - [ ] 혼마치 세이멘쇼 아베노 중화소바 공방의 `mapUrl` 채우기

@@ -198,3 +198,19 @@ test('url state ignores unknown values', () => {
   expect(buildUrlSearch({ view: 'intro', ward: null, filters: DEFAULT_FILTERS })).toBe('')
   expect(buildUrlSearch(parseUrlState('?ward=joto&spice=2'))).toBe('?ward=joto&spice=2')
 })
+
+test('permanently closed shops are hidden and temporarily closed ones are marked', () => {
+  render(<App />)
+  act(() => pushShops([
+    ...kita,
+    shop('kita', 3, 4.9, { nameKo: '폐점한 가게', businessStatus: 'CLOSED_PERMANENTLY' }),
+    shop('kita', 4, 4.8, { nameKo: '쉬는 가게', businessStatus: 'CLOSED_TEMPORARILY' }),
+  ]))
+  fireEvent.click(screen.getByRole('button', { name: '기타구 라멘집 TOP 10 보기' }))
+  expect(screen.queryByText('폐점한 가게')).toBeNull()
+  const cards = screen.getAllByRole('article')
+  expect(cards).toHaveLength(3)
+  expect(cards[0].textContent).toContain('쉬는 가게')
+  expect(cards[0].textContent).toContain('임시 휴업')
+  expect(getLocalRamens().some((s) => s.businessStatus === 'CLOSED_PERMANENTLY')).toBe(false)
+})

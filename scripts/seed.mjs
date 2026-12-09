@@ -4,6 +4,8 @@
 //   node scripts/seed.mjs           검사 후 Firestore 에 올림 (같은 id 는 덮어씀)
 //   node scripts/seed.mjs --prune   올린 뒤, ramen.json 에 없는 문서는 Firestore 에서 삭제
 //
+// 폐점 확인은 scripts/check-closed.mjs, 가게 추가는 scripts/add-shop.mjs 를 먼저 실행한다.
+//
 // osaka-ramen 폴더에서 실행해야 합니다.
 
 import { readFileSync } from 'node:fs'
@@ -25,6 +27,7 @@ const WARDS = {
   joto: '조토구',
 }
 const BROTHS = ['tonkotsu', 'shoyu', 'miso', 'shio', 'spicy']
+const STATUSES = ['OPERATIONAL', 'CLOSED_TEMPORARILY', 'CLOSED_PERMANENTLY']
 const TEXT_FIELDS = ['id', 'ward', 'nameKo', 'nameJa', 'description', 'specialty']
 
 const args = process.argv.slice(2)
@@ -38,6 +41,7 @@ const errors = []
 const warnings = []
 const unfilled = []
 const seen = new Set()
+const closed = []
 const countByWard = Object.fromEntries(Object.keys(WARDS).map((id) => [id, 0]))
 
 shops.forEach((shop, index) => {
@@ -54,11 +58,14 @@ shops.forEach((shop, index) => {
   if (!BROTHS.includes(shop.broth)) errors.push(`${where}: broth 는 ${BROTHS.join(', ')} 중 하나여야 합니다.`)
   if (shop.rating === 0 || shop.reviewCount === 0) unfilled.push(shop.nameKo)
   if (typeof shop.thumbnail !== 'string') errors.push(`${where}: thumbnail 은 문자열이어야 합니다. (사진이 없으면 "" 로 두세요)`)
-  if (shop.ward in WARDS) countByWard[shop.ward] += 1
-  else warnings.push(`${where}: ward "${shop.ward}" 는 10개 구에 없어서 지도에서 볼 수 없습니다.`)
+  if (shop.businessStatus !== undefined && !STATUSES.includes(shop.businessStatus)) errors.push(`${where}: businessStatus 는 ${STATUSES.join(', ')} 중 하나여야 합니다.`)
+  // 폐점한 가게는 올리기는 하지만 사이트에서 숨겨지므로 구별 가게 수에서 뺀다
+  if (shop.businessStatus === 'CLOSED_PERMANENTLY') closed.push(shop.nameKo)
+  else if (shop.ward in WARDS) countByWard[shop.ward] += 1
+  if (!(shop.ward in WARDS)) warnings.push(`${where}: ward "${shop.ward}" 는 10개 구에 없어서 지도에서 볼 수 없습니다.`)
 })
 
-console.log(`\n가게 ${shops.length}곳을 읽었습니다.\n`)
+console.log(`\n가게 ${shops.length}곳을 읽었습니다.` + (closed.length ? ` (폐점 ${closed.length}곳은 사이트에서 숨김)` : '') + '\n')
 console.table(
   Object.entries(WARDS).map(([id, name]) => ({
     구: name,
@@ -71,6 +78,9 @@ console.table(
 if (unfilled.length > 0) {
   console.log(`\n[미입력] 평점·리뷰 수가 0 으로 남아 있는 가게가 ${unfilled.length}곳 있습니다. 구글 지도 값으로 채워 주세요.`)
   console.log(' ' + unfilled.join(', '))
+}
+if (closed.length > 0) {
+  console.log(`\n[폐점] 사이트에서 숨기는 가게 ${closed.length}곳: ${closed.join(', ')}`)
 }
 if (warnings.length > 0) {
   console.log('\n[주의]')

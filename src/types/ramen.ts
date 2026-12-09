@@ -6,6 +6,9 @@
  * 평점과 리뷰 수는 구글 지도에 표시된 값을 직접 옮겨 적은 것이다.
  */
 
+/** 구글 지도의 영업 상태. `scripts/check-closed.mjs` 가 채운다. */
+export type BusinessStatus = 'OPERATIONAL' | 'CLOSED_TEMPORARILY' | 'CLOSED_PERMANENTLY'
+
 /** 육수 종류 (5종) */
 export type Broth = 'tonkotsu' | 'shoyu' | 'miso' | 'shio' | 'spicy'
 
@@ -35,6 +38,12 @@ export interface RamenShop {
   specialty: string
   /** 구글 지도 가게 페이지 주소. 비워 두면 가게 이름으로 검색한다. */
   mapUrl?: string
+  /** 구글 지도 place id. 영업 상태를 확인할 때 쓴다. */
+  placeId?: string
+  /** 영업 상태. 폐점(CLOSED_PERMANENTLY)이면 사이트에서 숨긴다. 비어 있으면 영업 중으로 본다. */
+  businessStatus?: BusinessStatus
+  /** 영업 상태를 마지막으로 확인한 날 (YYYY-MM-DD) */
+  checkedAt?: string
 }
 
 /** 정렬 방식 */

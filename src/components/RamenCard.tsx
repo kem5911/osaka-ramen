@@ -21,7 +21,7 @@ export function RamenCard({ shop, rank, favorite, onFavorite, highlighted = fals
     <div className={`rank-badge ${rank <= 3 ? 'top-rank' : ''}`}>{String(rank).padStart(2, '0')}</div>
     <div className={`card-thumbnail broth-${shop.broth}`}><img src={imageSrc} onError={() => setImageFailed(true)} alt={`${shop.nameKo}의 ${BROTH_LABELS[shop.broth]} 라멘`} loading="lazy" /><span>{BROTH_LABELS[shop.broth]}</span></div>
     <div className="card-info">
-      <div className="card-topline"><span className="card-specialty">{shop.specialty}</span></div>
+      <div className="card-topline"><span className="card-specialty">{shop.specialty}</span>{shop.businessStatus === 'CLOSED_TEMPORARILY' && <span className="closed-temporarily">임시 휴업</span>}</div>
       <h3>{shop.nameKo}</h3>
       <p className="card-japanese">{shop.nameJa}</p>
       <div className="card-rating">
